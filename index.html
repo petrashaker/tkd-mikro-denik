@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taekwondo Deník — Mikro-tréninky</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&subset=latin,latin-ext&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      --font-body: 'Plus Jakarta Sans', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(180deg, #f0fdf4 0%, #eff6ff 55%, #fefce8 100%);
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* Hravý Duolingo efekt 3D tlačítek */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25) !important;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Vlastní jemný scrollbar pro lepší čitelnost na tabletu */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Toast / notifikační lišta uvnitř aplikace (bez alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-3 pointer-events-none"></div>
+
+  <!-- Horní lišta ve stylu Duolinga -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Značka + avatar -->
+      <div class="flex items-center gap-3">
+        <button
+          id="avatar-picker-btn"
+          type="button"
+          title="Vybrat avatar bojovníka"
+          class="btn-3d w-12 h-12 rounded-2xl bg-emerald-500 text-white text-2xl flex items-center justify-center shadow-[0_4px_0_#15803d] border-2 border-emerald-600 cursor-pointer"
+          aria-label="Vybrat avatar"
+        >
+          🥋
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">TKD Mikro-Deník</h1>
+            <span id="sync-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+              Lokální
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Každý kop a úder se počítá!</p>
+        </div>
+      </div>
+
+      <!-- Herní ukazatele (Řada, Zmrazení, Odznaky, Opakování) -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Aktivní řada -->
+        <div
+          class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-orange-50 border-2 border-orange-200"
+          title="Aktivní řada dní v kuse (při 7 vynechaných dnech za sebou řada spadne)"
+        >
+          <span class="w-6 h-6 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current">
+              <path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/>
+            </svg>
+          </span>
+          <div>
+            <div id="stat-streak" class="text-sm sm:text-base font-bold text-orange-600 leading-none">0 dní</div>
+            <div class="text-[11px] font-medium text-orange-700/80">Řada</div>
+          </div>
+        </div>
+
+        <!-- Zmrazené dny v aktuální sérii (limit 7) -->
+        <div
+          class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-sky-50 border-2 border-sky-200"
+          title="Zmrazené dny v aktuální řadě (max. 6 chráněných dnů, 7. den v kuse řadu nuluje)"
+        >
+          <span class="w-6 h-6 rounded-lg bg-sky-500 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="2" x2="12" y2="22"/>
+              <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+              <line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/>
+              <polyline points="9 5 12 8 15 5"/>
+              <polyline points="9 19 12 16 15 19"/>
+            </svg>
+          </span>
+          <div>
+            <div id="stat-frozen" class="text-sm sm:text-base font-bold text-sky-700 leading-none">0 / 6</div>
+            <div class="text-[11px] font-medium text-sky-700/80">Zmrazení</div>
+          </div>
+        </div>
+
+        <!-- Získané odznaky -->
+        <div
+          class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-amber-50 border-2 border-amber-200"
+          title="Odemčené odznaky"
+        >
+          <span class="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="5"/>
+              <polyline points="8.5 12.5 7 21 12 18.5 17 21 15.5 12.5"/>
+            </svg>
+          </span>
+          <div>
+            <div id="stat-badges" class="text-sm sm:text-base font-bold text-amber-700 leading-none">0</div>
+            <div class="text-[11px] font-medium text-amber-700/80">Odznaky</div>
+          </div>
+        </div>
+
+        <!-- Celkem opakování -->
+        <div
+          class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200"
+          title="Celkový počet zaznamenaných opakování"
+        >
+          <span class="w-6 h-6 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+            </svg>
+          </span>
+          <div>
+            <div id="stat-reps" class="text-sm sm:text-base font-bold text-emerald-700 leading-none">0</div>
+            <div class="text-[11px] font-medium text-emerald-700/80">Opakování</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Akční tlačítka vpravo nahoře -->
+      <div class="flex items-center gap-2">
+        <button
+          id="top-quick-add-btn"
+          type="button"
+          class="btn-3d px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-[0_4px_0_#15803d] flex items-center gap-1.5 cursor-pointer"
+        >
+          <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Rychlý zápis</span>
+        </button>
+
+        <button
+          id="open-settings-btn"
+          type="button"
+          class="btn-3d px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border-2 border-slate-300 shadow-[0_3px_0_#cbd5e1] flex items-center gap-1.5 cursor-pointer"
+          aria-label="Nastavení"
+        >
+          <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="hidden sm:inline">Nastavení</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Hlavní obsah aplikace -->
+  <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-6 space-y-6">
+
+    <!-- Přepínač sekcí pro pohodlné používání na tabletu (bez duplicitní záložky) -->
+    <nav aria-label="Hlavní sekce" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <button
+        data-tab="overview"
+        type="button"
+        class="tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-emerald-500 text-white shadow-[0_4px_0_#15803d] flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none shrink-0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="3"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Kalendář</span>
+      </button>
+      <button
+        data-tab="timer"
+        type="button"
+        class="tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-700 border-2 border-slate-200 shadow-[0_3px_0_#e2e8f0] flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none shrink-0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="13" r="8"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="13" x2="15" y2="15"/>
+          <line x1="9" y1="2" x2="15" y2="2"/>
+        </svg>
+        <span>Časovač</span>
+      </button>
+      <button
+        data-tab="rewards"
+        type="button"
+        class="tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-700 border-2 border-slate-200 shadow-[0_3px_0_#e2e8f0] flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none shrink-0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9H4a2 2 0 0 1-2-2V5h4"/>
+          <path d="M18 9h2a2 2 0 0 0 2-2V5h-4"/>
+          <path d="M6 3h12v7a6 6 0 0 1-12 0V3z"/>
+          <line x1="12" y1="16" x2="12" y2="20"/>
+          <line x1="8" y1="20" x2="16" y2="20"/>
+        </svg>
+        <span>Odměny</span>
+      </button>
+      <button
+        data-tab="ideas"
+        type="button"
+        class="tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-700 border-2 border-slate-200 shadow-[0_3px_0_#e2e8f0] flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none shrink-0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6"/>
+          <path d="M10 22h4"/>
+          <path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1.3 1.3 1.5 2.3h5c.2-1 .8-1.8 1.5-2.3A7 7 0 0 0 12 2z"/>
+        </svg>
+        <span>Nápady</span>
+      </button>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- SEKCE 1: TRÉNINK & KALENDÁŘ                               -->
+    <!-- ========================================================= -->
+    <section id="tab-overview" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Levý sloupec: Rychlé mikro-tréninky + formulář + seznam dnešního dne -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- Rychlé mikro-tréninky (1 kliknutí) -->
+          <div id="quick-add-card" class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <span>⚡</span>
+                  <span>Rychlé mikro-tréninky</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500">
+                  Zapisuješ do dne: <strong id="selected-date-label" class="text-emerald-700">dnes</strong>
+                </p>
+              </div>
+              <button
+                id="jump-today-btn"
+                type="button"
+                class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              >
+                Zpět na dnešek
+              </button>
+            </div>
+
+            <!-- Tlačítka po vzoru ranních a odpoledních mikro-cviků -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+              <button
+                type="button"
+                data-preset-title="10× úder pěstí před snídaní"
+                data-preset-type="údery"
+                data-preset-count="10"
+                data-preset-unit="opakování"
+                data-preset-time="ráno před snídaní"
+                class="preset-btn btn-3d p-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-left flex items-center gap-3 shadow-[0_3px_0_#fcd34d] cursor-pointer"
+              >
+                <span class="text-2xl">👊</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm sm:text-base">10× úder pěstí</div>
+                  <div class="text-xs text-amber-800 font-medium">Ráno před snídaní • +10</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                data-preset-title="5× kop po škole"
+                data-preset-type="kopy"
+                data-preset-count="5"
+                data-preset-unit="opakování"
+                data-preset-time="po škole"
+                class="preset-btn btn-3d p-4 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-left flex items-center gap-3 shadow-[0_3px_0_#7dd3fc] cursor-pointer"
+              >
+                <span class="text-2xl">🦵</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm sm:text-base">5× kop po škole</div>
+                  <div class="text-xs text-sky-800 font-medium">Po příchodu domů • +5</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                data-preset-title="10× nízký postoj / dřep"
+                data-preset-type="postoje"
+                data-preset-count="10"
+                data-preset-unit="opakování"
+                data-preset-time="kdykoliv"
+                class="preset-btn btn-3d p-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-left flex items-center gap-3 shadow-[0_3px_0_#6ee7b7] cursor-pointer"
+              >
+                <span class="text-2xl">🧘</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm sm:text-base">10× pevný postoj</div>
+                  <div class="text-xs text-emerald-800 font-medium">Stabilita nohou • +10</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                data-preset-title="30s rovnováha na 1 noze"
+                data-preset-type="rovnováha"
+                data-preset-count="1"
+                data-preset-unit="minuta"
+                data-preset-time="večer"
+                class="preset-btn btn-3d p-4 rounded-2xl bg-purple-50 hover:bg-purple-100 border-2 border-purple-300 text-left flex items-center gap-3 shadow-[0_3px_0_#d8b4fe] cursor-pointer"
+              >
+                <span class="text-2xl">⚖️</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm sm:text-base">Rovnováha na 1 noze</div>
+                  <div class="text-xs text-purple-800 font-medium">Kontrola a klid • 1 min</div>
+                </div>
+              </button>
+            </div>
+
+            <!-- Vlastní záznam: co jsem dnes dělal -->
+            <form id="custom-log-form" class="border-t-2 border-slate-100 pt-4 space-y-3">
+              <div class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none text-emerald-600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                <span>Vlastní zápis: Co jsem dnes dělal?</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="log-type" class="block text-xs font-semibold text-slate-600 mb-1">Typ cviku</label>
+                  <select id="log-type" class="w-full rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-medium bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+                    <option value="údery">👊 Údery</option>
+                    <option value="kopy">🦵 Kopy</option>
+                    <option value="postoje">🧘 Postoje</option>
+                    <option value="rovnováha">⚖️ Rovnováha</option>
+                    <option value="protažení">🤸 Protažení</option>
+                    <option value="sestava">🥋 Sestava</option>
+                    <option value="jiné">⭐ Jiné</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="log-count" class="block text-xs font-semibold text-slate-600 mb-1">Počet / Minuty</label>
+                  <input
+                    id="log-count"
+                    type="number"
+                    min="1"
+                    max="999"
+                    value="10"
+                    required
+                    class="w-full rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label for="log-unit" class="block text-xs font-semibold text-slate-600 mb-1">Jednotka</label>
+                  <select id="log-unit" class="w-full rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-medium bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+                    <option value="opakování">opakování</option>
+                    <option value="minuta">minut</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="log-time" class="block text-xs font-semibold text-slate-600 mb-1">Denní doba</label>
+                  <select id="log-time" class="w-full rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-medium bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+                    <option value="ráno před snídaní">🌅 Ráno před snídaní</option>
+                    <option value="po škole">🎒 Po škole</option>
+                    <option value="večer">🌙 Večer</option>
+                    <option value="kdykoliv">⏱️ Kdykoliv</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="log-note" class="block text-xs font-semibold text-slate-600 mb-1">Krátká poznámka</label>
+                  <input
+                    id="log-note"
+                    type="text"
+                    maxlength="120"
+                    placeholder="např. levý přední kop šel vysoko"
+                    class="w-full rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                id="custom-log-submit-btn"
+                type="submit"
+                class="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base shadow-[0_4px_0_#15803d] cursor-pointer"
+              >
+                Uložit záznam tréninku
+              </button>
+            </form>
+          </div>
+
+          <!-- Záznamy pro vybraný den -->
+          <div id="day-detail-card" class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none text-slate-700" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"/>
+                  <line x1="8" y1="12" x2="21" y2="12"/>
+                  <line x1="8" y1="18" x2="21" y2="18"/>
+                  <circle cx="4" cy="6" r="1.5" class="fill-current"/>
+                  <circle cx="4" cy="12" r="1.5" class="fill-current"/>
+                  <circle cx="4" cy="18" r="1.5" class="fill-current"/>
+                </svg>
+                <span>Záznamy dne (<span id="day-list-title">dnes</span>)</span>
+              </h3>
+              <span id="day-total-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                0 záznamů
+              </span>
+            </div>
+            <p id="day-detail-subtitle" class="text-xs text-slate-500">
+              Vyber den v kalendáři a podívej se na přehled aktivit.
+            </p>
+
+            <div id="day-entries-list" class="space-y-2.5">
+              <!-- Naplní JavaScript -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Pravý sloupec: Měsíční kalendář po vzoru Duolinga -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button
+              id="prev-month-btn"
+              type="button"
+              class="btn-3d w-11 h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 font-bold text-slate-700 flex items-center justify-center cursor-pointer"
+              aria-label="Předchozí měsíc"
+            >
+              ◀
+            </button>
+            <h2 id="calendar-month-label" class="text-lg sm:text-xl font-bold text-slate-900 capitalize">
+              Měsíc Rok
+            </h2>
+            <button
+              id="next-month-btn"
+              type="button"
+              class="btn-3d w-11 h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 font-bold text-slate-700 flex items-center justify-center cursor-pointer"
+              aria-label="Další měsíc"
+            >
+              ▶
+            </button>
+          </div>
+
+          <!-- Hlavička dnů v týdnu (Po–Ne) -->
+          <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-500 pb-1">
+            <div>Po</div>
+            <div>Út</div>
+            <div>St</div>
+            <div>Čt</div>
+            <div>Pá</div>
+            <div>So</div>
+            <div>Ne</div>
+          </div>
+
+          <!-- Mřížka kalendáře -->
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+            <!-- Naplní JavaScript -->
+          </div>
+
+          <!-- Legenda stavů kalendáře -->
+          <div class="pt-3 border-t-2 border-slate-100 grid grid-cols-2 gap-2 text-xs font-medium text-slate-600">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-md bg-emerald-500 inline-block"></span>
+              <span>Splněno (záznam)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-md bg-sky-200 border border-sky-400 inline-block"></span>
+              <span>Zmrazeno (ochrana)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-md bg-rose-100 border border-rose-300 inline-block"></span>
+              <span>7. den: řada padla</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-md bg-slate-100 border border-slate-200 inline-block"></span>
+              <span>Budoucí / volno</span>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 leading-relaxed">
+            <strong>Jak funguje řada a zmrazení:</strong> Každý den s alespoň jedním záznamem posouvá řadu. Když den vynecháš, je <strong>zmražený</strong> (chráněný). Jakmile ale vynecháš <strong>7 dní v kuse</strong>, řada se vynuluje.
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SEKCE 1B: ČASOVAČ PRO ROVNOVÁHU A KRÁTKÉ CVIKY            -->
+    <!-- ========================================================= -->
+    <section id="tab-timer" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-7 border-2 border-slate-200 shadow-sm max-w-3xl mx-auto space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="13" r="8"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="13" x2="15" y2="15"/>
+                  <line x1="9" y1="2" x2="15" y2="2"/>
+                </svg>
+              </span>
+              <span>Časovač pro rovnováhu a výdrž</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Nastav čas (např. 30 s na jednu nohu), sleduj odpočet a po zaznění signálu zapiš trénink.
+            </p>
+          </div>
+          <span id="timer-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+            Připraveno
+          </span>
+        </div>
+
+        <!-- Předvolby sekund -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            data-timer-preset="15"
+            aria-pressed="false"
+            class="timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-sm cursor-pointer"
+          >
+            15 s
+          </button>
+          <button
+            type="button"
+            data-timer-preset="30"
+            aria-pressed="true"
+            class="timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-700 shadow-[0_3px_0_#3730a3] font-bold text-sm cursor-pointer"
+          >
+            30 s
+          </button>
+          <button
+            type="button"
+            data-timer-preset="45"
+            aria-pressed="false"
+            class="timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-sm cursor-pointer"
+          >
+            45 s
+          </button>
+          <button
+            type="button"
+            data-timer-preset="60"
+            aria-pressed="false"
+            class="timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-sm cursor-pointer"
+          >
+            60 s
+          </button>
+        </div>
+
+        <!-- Jemné doladění sekund (-5s / +5s / vlastní sekundy) -->
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button
+            id="timer-minus-5-btn"
+            type="button"
+            class="btn-3d px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 font-bold text-sm text-slate-700 cursor-pointer"
+          >
+            − 5 s
+          </button>
+          <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 px-3.5 py-2 rounded-2xl border-2 border-slate-200">
+            <span>Vlastní (s):</span>
+            <input
+              id="timer-custom-seconds-input"
+              type="number"
+              min="5"
+              max="600"
+              value="30"
+              class="w-20 rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-center font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+            />
+          </label>
+          <button
+            id="timer-plus-5-btn"
+            type="button"
+            class="btn-3d px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 font-bold text-sm text-slate-700 cursor-pointer"
+          >
+            + 5 s
+          </button>
+        </div>
+
+        <!-- Kruhový ukazatel + velké číslicové zobrazení -->
+        <div class="flex flex-col items-center justify-center py-2">
+          <div class="relative w-52 h-52 sm:w-56 sm:h-56 flex items-center justify-center">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" aria-hidden="true">
+              <circle
+                cx="60"
+                cy="60"
+                r="52"
+                fill="none"
+                stroke="#e2e8f0"
+                stroke-width="10"
+              />
+              <circle
+                id="timer-progress-ring"
+                cx="60"
+                cy="60"
+                r="52"
+                fill="none"
+                stroke="#10b981"
+                stroke-width="10"
+                stroke-linecap="round"
+                stroke-dasharray="326.73"
+                stroke-dashoffset="0"
+                class="transition-all duration-200"
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+              <div id="timer-display" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tabular-nums">
+                00:30
+              </div>
+              <div id="timer-sublabel" class="text-xs font-semibold text-slate-500 mt-1">
+                z 30 s
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Název / poznámka cviku -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="timer-activity-input" class="block text-xs font-bold text-slate-700 mb-1">
+              Co trénuješ?
+            </label>
+            <input
+              id="timer-activity-input"
+              type="text"
+              maxlength="90"
+              value="Rovnováha na jedné noze"
+              placeholder="např. Rovnováha na levé noze"
+              class="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="timer-note-input" class="block text-xs font-bold text-slate-700 mb-1">
+              Krátká poznámka (volitelné)
+            </label>
+            <input
+              id="timer-note-input"
+              type="text"
+              maxlength="100"
+              placeholder="např. bez kývání, pohled vpřed"
+              class="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Hlavní ovládání: Start, Pauza/Pokračovat, Reset -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            id="timer-start-btn"
+            type="button"
+            class="btn-3d py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base shadow-[0_4px_0_#15803d] flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Start</span>
+          </button>
+          <button
+            id="timer-pause-btn"
+            type="button"
+            class="btn-3d py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm sm:text-base shadow-[0_4px_0_#b45309] flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <span>Pauza</span>
+          </button>
+          <button
+            id="timer-reset-btn"
+            type="button"
+            class="btn-3d py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm sm:text-base border-2 border-slate-200 shadow-[0_3px_0_#cbd5e1] flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Reset</span>
+          </button>
+        </div>
+
+        <!-- Zápis do dnešního tréninku jedním kliknutím -->
+        <div class="pt-2 border-t-2 border-slate-100">
+          <button
+            id="timer-log-btn"
+            type="button"
+            class="btn-3d w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base shadow-[0_4px_0_#3730a3] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Zapsat do dnešního tréninku</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SEKCE 2: ODMĚNY & MILNÍKY                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-rewards" class="tab-panel hidden space-y-6">
+
+      <!-- Odznaky v aplikaci -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="5"/>
+                  <polyline points="8.5 12.5 7 21 12 18.5 17 21 15.5 12.5"/>
+                </svg>
+              </span>
+              <span>Sbírka odznaků</span>
+            </h2>
+            <p class="text-sm text-slate-500">Odemykají se automaticky podle tréninků a řady dní.</p>
+          </div>
+          <div id="badges-progress-text" class="text-sm font-bold text-amber-700 bg-amber-50 px-3.5 py-1.5 rounded-full border border-amber-200">
+            0 / 7 odemčeno
+          </div>
+        </div>
+
+        <div id="badges-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Naplní JavaScript -->
+        </div>
+      </div>
+
+      <!-- Rodičovské / domácí odměny -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="8" width="18" height="4" rx="1"/>
+                <path d="M12 8v13"/>
+                <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>
+                <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>
+              </svg>
+            </span>
+            <span>Domácí odměny a cíle</span>
+          </h2>
+          <p class="text-sm text-slate-500">Můžete přidat vlastní domácí odměnu (např. výběr filmu, výlet nebo odznak).</p>
+        </div>
+
+        <form id="custom-reward-form" class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="reward-title-input"
+            type="text"
+            required
+            maxlength="80"
+            placeholder="Např. Vyberu večerní film nebo zmrzlinu"
+            class="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+          />
+          <input
+            id="reward-target-input"
+            type="number"
+            required
+            min="1"
+            max="5000"
+            value="30"
+            class="w-full sm:w-32 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+            title="Požadovaný počet opakování"
+          />
+          <button
+            type="submit"
+            class="btn-3d px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-[0_4px_0_#b45309] cursor-pointer"
+          >
+            + Přidat odměnu
+          </button>
+        </form>
+
+        <div id="custom-rewards-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Naplní JavaScript -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SEKCE 3: NÁPADY NA TRÉNINK & OBRÁZKOVÉ TAHÁKY              -->
+    <!-- ========================================================= -->
+    <section id="tab-ideas" class="tab-panel hidden space-y-6">
+      <div class="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-4 sm:p-5 flex items-center gap-3">
+        <span class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-6 h-6 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <polyline points="9 12 11 14 15 10"/>
+          </svg>
+        </span>
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-emerald-950">Bezpečné pravidlo domácího mikro-tréninku</h2>
+          <p class="text-xs sm:text-sm text-emerald-900">
+            Cvič <strong>pomalu, s kontrolou a bez bolesti</strong>. Stačí 1–3 minuty – kvalita pohybu je důležitější než rychlost.
+          </p>
+        </div>
+      </div>
+
+      <div id="drills-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Naplní JavaScript s vlastními SVG schématy -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SEKCE 4: NASTAVENÍ (GOOGLE SHEETS, UPOZORNĚNÍ & DATA)     -->
+    <!-- ========================================================= -->
+    <section id="tab-settings" class="tab-panel hidden space-y-6">
+
+      <div id="settings-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+        <!-- Google Sheets / Apps Script propojení (lze schovat přes HIDE_SHEETS_SETTINGS_IN_UI) -->
+        <div id="sheets-settings-card" class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-4">
+          <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <line x1="3" y1="9" x2="21" y2="9"/>
+                <line x1="3" y1="15" x2="21" y2="15"/>
+                <line x1="9" y1="3" x2="9" y2="21"/>
+              </svg>
+            </span>
+            <span>Google Sheets (Apps Script)</span>
+          </h2>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Aplikace funguje hned lokálně v prohlížeči. Jakmile vložíte URL publikovaného <strong>Google Apps Scriptu</strong>, můžete tréninky odesílat do listu <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">Tréninky</code> a načítat je.
+          </p>
+
+          <div>
+            <label for="sheets-url-input" class="block text-xs font-bold text-slate-700 mb-1">
+              Google Apps Script Web App URL
+            </label>
+            <input
+              id="sheets-url-input"
+              type="url"
+              placeholder="https://script.google.com/macros/s/AKfycbwDnkl8Fdz3LH8QdDpBvu9ftAJWeM25UdrzPGil1uyrDVL_iVsD4kR68RYZgtWGbUVt/exec"
+              class="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="sheets-access-key-input" class="block text-xs font-bold text-slate-700 mb-1">
+              Sdílený přístupový klíč / PIN (volitelné, doporučeno)
+            </label>
+            <input
+              id="sheets-access-key-input"
+              type="password"
+              autocomplete="off"
+              placeholder="Stejný tajný klíč jako v Apps Scriptu"
+              class="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+            />
+            <p class="text-[11px] text-slate-500 mt-1">
+              Omezí cizí zápisy i čtení přes veřejnou <code class="px-1 rounded bg-slate-100">/exec</code> URL. Ukládá se pouze lokálně v tomto prohlížeči.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="save-sheets-url-btn"
+              type="button"
+              class="btn-3d px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-[0_3px_0_#15803d] cursor-pointer"
+            >
+              Uložit nastavení
+            </button>
+            <button
+              id="test-sheets-btn"
+              type="button"
+              class="btn-3d px-4 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm shadow-[0_3px_0_#0369a1] cursor-pointer"
+            >
+              Otestovat připojení
+            </button>
+            <button
+              id="sync-sheets-btn"
+              type="button"
+              class="btn-3d px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-[0_3px_0_#b45309] cursor-pointer"
+            >
+              Synchronizovat teď
+            </button>
+          </div>
+
+          <div id="sheets-status-box" class="text-xs p-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700">
+            Stav: Pouze lokální úložiště (localStorage).
+          </div>
+
+          <!-- Ukázkový kód Google Apps Scriptu -->
+          <div class="space-y-2 pt-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">Kód pro Google Apps Script (s ověřením klíče)</span>
+              <button
+                id="copy-gas-code-btn"
+                type="button"
+                class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              >
+                Kopírovat kód
+              </button>
+            </div>
+            <pre id="gas-code-block" class="text-[11px] bg-slate-900 text-slate-100 p-3 rounded-2xl overflow-x-auto leading-relaxed">const SHEET_NAME = 'Tréninky';
+// Nastavte vlastní tajný klíč (nebo uložte do Script Properties jako TKD_API_KEY)
+const API_KEY = 'ZMEN_NA_SVUJ_TAJNY_KLIC';
+
+function isAuthorized(e, payload) {
+  const expected = PropertiesService.getScriptProperties().getProperty('TKD_API_KEY') || API_KEY;
+  if (!expected || expected === 'ZMEN_NA_SVUJ_TAJNY_KLIC') return true;
+  const fromQuery = (e && e.parameter && e.parameter.key) ? String(e.parameter.key) : '';
+  const fromBody = (payload && payload.key) ? String(payload.key) : '';
+  return (fromQuery === expected) || (fromBody === expected);
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  if (!isAuthorized(e, null)) {
+    return jsonOut({ ok: false, error: 'Neplatný přístupový klíč' });
+  }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const rows = sheet.getDataRange().getValues();
+  const entries = [];
+  for (let i = 1; i < rows.length; i++) {
+    if (!rows[i][0]) continue;
+    entries.push({
+      id: String(rows[i][0]),
+      date: String(rows[i][1]),
+      type: String(rows[i][2] || 'jiné'),
+      title: String(rows[i][3] || ''),
+      count: Number(rows[i][4] || 1),
+      unit: String(rows[i][5] || 'opakování'),
+      timeOfDay: String(rows[i][6] || ''),
+      note: String(rows[i][7] || '')
+    });
+  }
+  return jsonOut({ ok: true, entries });
+}
+
+function doPost(e) {
+  const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+  const payload = JSON.parse(raw);
+  if (!isAuthorized(e, payload)) {
+    return jsonOut({ ok: false, error: 'Neplatný přístupový klíč' });
+  }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (payload.action === 'ping') {
+    return jsonOut({ ok: true, message: 'Spojení s tabulkou funguje!' });
+  }
+  if (payload.action === 'add' && payload.entry) {
+    const x = payload.entry;
+    sheet.appendRow([x.id, x.date, x.type, x.title, x.count, x.unit, x.timeOfDay, x.note]);
+  }
+  if (payload.action === 'delete' && payload.id) {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0]) === String(payload.id)) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+  }
+  return jsonOut({ ok: true });
+}</pre>
+          </div>
+        </div>
+
+        <!-- Android upozornění + Ukázková data / Reset -->
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-4">
+            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+              </span>
+              <span>Upozornění na Android tabletu</span>
+            </h2>
+
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Na Android tabletu v prohlížeči Chrome můžete povolit webová upozornění (<code class="px-1.5 py-0.5 rounded bg-slate-100">Notification API</code>) a nastavit připomínkové časy. Při otevřené aplikaci (nebo po povolení notifikací) vás prohlížeč upozorní. Pro co nejspolehlivější připomínky doporučujeme přidat stránku na plochu tabletu.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="request-notif-perm-btn"
+                type="button"
+                class="btn-3d px-4 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm shadow-[0_3px_0_#3730a3] cursor-pointer"
+              >
+                Povolit upozornění v prohlížeči
+              </button>
+              <button
+                id="test-notif-btn"
+                type="button"
+                class="btn-3d px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm border-2 border-slate-200 cursor-pointer"
+              >
+                Otestovat upozornění
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label for="reminder-morning-time" class="block text-xs font-bold text-slate-700 mb-1">
+                  Ranní připomínka (např. údery)
+                </label>
+                <input
+                  id="reminder-morning-time"
+                  type="time"
+                  class="w-full rounded-xl border-2 border-slate-200 px-3 py-2 text-sm font-semibold bg-slate-50"
+                />
+              </div>
+              <div>
+                <label for="reminder-afternoon-time" class="block text-xs font-bold text-slate-700 mb-1">
+                  Odpolední připomínka (např. kopy)
+                </label>
+                <input
+                  id="reminder-afternoon-time"
+                  type="time"
+                  class="w-full rounded-xl border-2 border-slate-200 px-3 py-2 text-sm font-semibold bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none">
+              <input id="reminder-enabled-checkbox" type="checkbox" class="w-5 h-5 rounded accent-emerald-500" />
+              <span>Zapnout připomínky během dne</span>
+            </label>
+          </div>
+
+          <!-- Ukázková data a správa lokálních dat -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-4">
+            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3v3"/>
+                  <path d="M12 18v3"/>
+                  <path d="M4.93 4.93l2.12 2.12"/>
+                  <path d="M16.95 16.95l2.12 2.12"/>
+                  <path d="M3 12h3"/>
+                  <path d="M18 12h3"/>
+                  <path d="M4.93 19.07l2.12-2.12"/>
+                  <path d="M16.95 7.05l2.12-2.12"/>
+                </svg>
+              </span>
+              <span>Ukázková data &amp; Reset</span>
+            </h2>
+            <p class="text-sm text-slate-600">
+              Chcete si vyzkoušet, jak vypadá kalendář se splněnými dny, zmrazenými dny nebo odznaky? Můžete kdykoliv načíst ukázková data nebo začít s čistým štítem.
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <button
+                id="load-sample-btn"
+                type="button"
+                class="btn-3d px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-[0_3px_0_#b45309] cursor-pointer"
+              >
+                Načíst ukázková data
+              </button>
+              <button
+                id="reset-data-btn"
+                type="button"
+                class="btn-3d px-4 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border-2 border-rose-200 cursor-pointer"
+              >
+                Vymazat všechna data
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modální okno pro výběr avatara -->
+  <div id="avatar-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-2 border-slate-200 shadow-xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Vyber si avatara</h3>
+        <button id="close-avatar-modal" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-xl px-2 cursor-pointer">✕</button>
+      </div>
+      <div id="avatar-choices" class="grid grid-cols-4 gap-3 text-center">
+        <!-- Naplní JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONSTANTY A STAV APLIKACE
+    // =========================================================================
+    const STORAGE_KEY = 'tkd_micro_diary_v1';
+    const MAX_CONSECUTIVE_FROZEN_DAYS = 6; // Při 7. vynechaném dni v kuse řada padá
+    const AVATARS = ['🥋', '🐯', '🐉', '⚡', '🦊', '🦅', '🔥', '🏆'];
+
+    // Předvyplněné propojení na Google Sheets přímo v kódu:
+    // Vložte svou URL končící na /exec. Přístupový klíč zůstává prázdný (není vyžadován).
+    // Při HIDE_SHEETS_SETTINGS_IN_UI = true se karta nastavení Sheets na webu schová.
+    const DEFAULT_SHEETS_URL = '';
+    const DEFAULT_SHEETS_ACCESS_KEY = '';
+    const HIDE_SHEETS_SETTINGS_IN_UI = true;
+
+    const BADGES_DEF = [
+      {
+        id: 'first_step',
+        name: 'První krok',
+        desc: 'Zaznamenej svůj úplně první mikro-trénink.',
+        icon: '✦',
+        check: (state, stats) => stats.totalEntries >= 1
+      },
+      {
+        id: 'streak_7',
+        name: '7 dní v řadě',
+        desc: 'Udrž aktivní řadu po dobu 7 dní.',
+        icon: '◆',
+        check: (state, stats) => stats.currentStreak >= 7
+      },
+      {
+        id: 'reps_50',
+        name: '50 opakování',
+        desc: 'Nasbírej celkem 50 opakování (údery, kopy, postoje).',
+        icon: '⚡',
+        check: (state, stats) => stats.totalReps >= 50
+      },
+      {
+        id: 'reps_200',
+        name: '200 opakování',
+        desc: 'Skvělá vytrvalost! Celkem 200 opakování.',
+        icon: '★',
+        check: (state, stats) => stats.totalReps >= 200
+      },
+      {
+        id: 'morning_ninja',
+        name: 'Ranní ninja',
+        desc: 'Zaznamenej alespoň 3 tréninky ráno před snídaní.',
+        icon: '☀',
+        check: (state, stats) => stats.morningCount >= 3
+      },
+      {
+        id: 'kicker_action',
+        name: 'Kopáč v akci',
+        desc: 'Proveď celkem alespoň 30 kopů.',
+        icon: '▲',
+        check: (state, stats) => stats.kickCount >= 30
+      },
+      {
+        id: 'balance_master',
+        name: 'Mistr rovnováhy',
+        desc: 'Dokonči nebo zaznamenej alespoň 3 cvičení rovnováhy či výdrže s časovačem.',
+        icon: '◎',
+        check: (state, stats) => stats.balanceTimerCount >= 3
+      }
+    ];
+
+    const DRILLS_DEF = [
+      {
+        title: 'Přímý úder pěstí (Ap Jireugi)',
+        time: '1–2 min • 10× na každou ruku',
+        tip: 'Druhá ruka zůstává u boku v úrovni pasu, úder jde přímo a uvolní se hned po zásahu.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma přímého úderu pěstí">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#fffbeb" stroke="#fcd34d" stroke-width="2"/>
+            <circle cx="88" cy="30" r="11" fill="#fde68a" stroke="#92400e" stroke-width="2.5"/>
+            <line x1="88" y1="41" x2="88" y2="74" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>
+            <line x1="88" y1="74" x2="66" y2="96" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>
+            <line x1="88" y1="74" x2="112" y2="96" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>
+            <path d="M88 54 L66 60 L58 58" fill="none" stroke="#92400e" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="88" y1="50" x2="146" y2="46" stroke="#d97706" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="151" cy="46" r="6" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+            <path d="M164 46 L186 46 M180 40 L187 46 L180 52" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      {
+        title: 'Přední kop (Ap Chagi)',
+        time: '1–2 min • 5× levá, 5× pravá',
+        tip: 'Nejdřív zvedni koleno vysoko, pak natáhni chodidlo a vrať zpět bez pádu.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma předního kopu">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="2"/>
+            <circle cx="82" cy="28" r="11" fill="#bae6fd" stroke="#0369a1" stroke-width="2.5"/>
+            <line x1="82" y1="39" x2="82" y2="72" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/>
+            <line x1="82" y1="72" x2="74" y2="97" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/>
+            <polyline points="82,72 114,56 148,44" fill="none" stroke="#0284c7" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M154 36 Q168 42 172 56" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M167 53 L172 58 L176 51" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      {
+        title: 'Pevný nízký postoj',
+        time: '1 min • 10× zpevnění',
+        tip: 'Rozkroč chodidla šířeji než ramena, kolena směřují ven nad špičky a záda drž rovně.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma nízkého postoje">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>
+            <circle cx="110" cy="26" r="11" fill="#a7f3d0" stroke="#047857" stroke-width="2.5"/>
+            <line x1="110" y1="37" x2="110" y2="66" stroke="#047857" stroke-width="4" stroke-linecap="round"/>
+            <polyline points="110,66 78,78 66,97" fill="none" stroke="#059669" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="110,66 142,78 154,97" fill="none" stroke="#059669" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="52" y1="97" x2="168" y2="97" stroke="#10b981" stroke-width="2.5" stroke-dasharray="4 4"/>
+          </svg>
+        `
+      },
+      {
+        title: 'Rovnováha na 1 noze',
+        time: '1 min • 30s levá, 30s pravá',
+        tip: 'Zapři pohled do jednoho bodu před sebou, zpevni bříško a dýchej klidně.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma rovnováhy na jedné noze">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#faf5ff" stroke="#d8b4fe" stroke-width="2"/>
+            <circle cx="105" cy="26" r="11" fill="#e9d5ff" stroke="#6b21a8" stroke-width="2.5"/>
+            <line x1="105" y1="37" x2="105" y2="70" stroke="#6b21a8" stroke-width="4" stroke-linecap="round"/>
+            <line x1="74" y1="50" x2="136" y2="50" stroke="#7e22ce" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="105" y1="70" x2="105" y2="97" stroke="#6b21a8" stroke-width="4" stroke-linecap="round"/>
+            <polyline points="105,70 128,64 134,82" fill="none" stroke="#9333ea" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      {
+        title: 'Lehké protažení po cvičení',
+        time: '1–2 min • pomalý výdech',
+        tip: 'Nikdy nešvihej prudce. Natáhni lýtka, stehna a ramena jen do příjemného tahu.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma protažení">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#fff1f2" stroke="#fda4af" stroke-width="2"/>
+            <circle cx="122" cy="34" r="10" fill="#fecdd3" stroke="#be123c" stroke-width="2.5"/>
+            <line x1="118" y1="44" x2="100" y2="74" stroke="#be123c" stroke-width="4" stroke-linecap="round"/>
+            <line x1="100" y1="74" x2="62" y2="92" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/>
+            <line x1="112" y1="52" x2="76" y2="80" stroke="#be123c" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      {
+        title: 'Mikro-nácvik sestavy v pohybu',
+        time: '2 min • 1× pomalu',
+        tip: 'Procvič jen 2–3 přechody ze sestavy a zaměř se na čistý postoj na konci každého pohybu.',
+        svg: `
+          <svg viewBox="0 0 220 110" class="w-full h-28" role="img" aria-label="Schéma pohybu v sestavě">
+            <rect x="4" y="4" width="212" height="102" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+            <path d="M40 82 L85 35 L135 75 L180 30" fill="none" stroke="#0f172a" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+            <circle cx="40" cy="82" r="6" fill="#10b981"/>
+            <circle cx="85" cy="35" r="6" fill="#3b82f6"/>
+            <circle cx="135" cy="75" r="6" fill="#f59e0b"/>
+            <circle cx="180" cy="30" r="7" fill="#ef4444"/>
+          </svg>
+        `
+      }
+    ];
+
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDaysKey(key, deltaDays) {
+      const dt = parseDateKey(key);
+      dt.setDate(dt.getDate() + deltaDays);
+      return formatDateKey(dt);
+    }
+
+    function formatHumanDate(key) {
+      const dt = parseDateKey(key);
+      const day = dt.getDate();
+      const month = dt.getMonth() + 1;
+      const year = dt.getFullYear();
+      const formatted = `${day}. ${month}. ${year}`;
+
+      const todayKey = formatDateKey(new Date());
+      if (key === todayKey) return `Dnes (${formatted})`;
+      const yesterdayKey = addDaysKey(todayKey, -1);
+      if (key === yesterdayKey) return `Včera (${formatted})`;
+      return formatted;
+    }
+
+    function createInitialState() {
+      const todayKey = formatDateKey(new Date());
+      return {
+        avatar: '🥋',
+        selectedDate: todayKey,
+        viewMonth: { year: new Date().getFullYear(), month: new Date().getMonth() },
+        entries: [],
+        customRewards: [
+          { id: 'r1', title: 'Výběr večerní pohádky / filmu', targetReps: 40, claimed: false },
+          { id: 'r2', title: 'Odměna v oddíle / oblíbená svačina', targetReps: 120, claimed: false }
+        ],
+        sheetsUrl: DEFAULT_SHEETS_URL,
+        sheetsAccessKey: DEFAULT_SHEETS_ACCESS_KEY,
+        lastSync: '',
+        reminders: {
+          enabled: false,
+          morning: '07:15',
+          afternoon: '15:30',
+          lastFired: ''
+        }
+      };
+    }
+
+    function createSampleData() {
+      const today = formatDateKey(new Date());
+      const d = (offset) => addDaysKey(today, offset);
+      return [
+        { id: 's1', date: d(-10), type: 'údery', title: '10× úder pěstí před snídaní', count: 10, unit: 'opakování', timeOfDay: 'ráno před snídaní', note: 'Rychlé rozcvičení' },
+        { id: 's2', date: d(-9), type: 'kopy', title: '5× kop po škole', count: 5, unit: 'opakování', timeOfDay: 'po škole', note: 'Přední kop' },
+        { id: 's3', date: d(-6), type: 'údery', title: '10× úder pěstí před snídaní', count: 10, unit: 'opakování', timeOfDay: 'ráno před snídaní', note: '' },
+        { id: 's4', date: d(-5), type: 'kopy', title: '10× kop po škole', count: 10, unit: 'opakování', timeOfDay: 'po škole', note: 'Šlo to lehce' },
+        { id: 's5', date: d(-4), type: 'postoje', title: '10× pevný postoj', count: 10, unit: 'opakování', timeOfDay: 'kdykoliv', note: 'Nízký postoj' },
+        { id: 's6', date: d(-3), type: 'údery', title: '15× úder pěstí před snídaní', count: 15, unit: 'opakování', timeOfDay: 'ráno před snídaní', note: 'Ranní série' },
+        { id: 's7', date: d(-2), type: 'kopy', title: '10× kop po škole', count: 10, unit: 'opakování', timeOfDay: 'po škole', note: '' },
+        { id: 's8', date: d(-1), type: 'rovnováha', title: 'Rovnováha na 1 noze', count: 1, unit: 'minuta', timeOfDay: 'večer', note: '30s na každé noze' },
+        { id: 's9', date: today, type: 'údery', title: '10× úder pěstí před snídaní', count: 10, unit: 'opakování', timeOfDay: 'ráno před snídaní', note: 'Dnešní první zápis' }
+      ];
+    }
+
+    let appState = loadState();
+
+    function getActiveSheetsUrl() {
+      if (HIDE_SHEETS_SETTINGS_IN_UI && DEFAULT_SHEETS_URL) {
+        return DEFAULT_SHEETS_URL;
+      }
+      return appState.sheetsUrl || DEFAULT_SHEETS_URL || '';
+    }
+
+    function getActiveSheetsAccessKey() {
+      if (HIDE_SHEETS_SETTINGS_IN_UI && DEFAULT_SHEETS_ACCESS_KEY) {
+        return DEFAULT_SHEETS_ACCESS_KEY;
+      }
+      return appState.sheetsAccessKey || DEFAULT_SHEETS_ACCESS_KEY || '';
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...createInitialState(),
+          ...parsed,
+          sheetsUrl: typeof parsed.sheetsUrl === 'string' && parsed.sheetsUrl ? parsed.sheetsUrl : DEFAULT_SHEETS_URL,
+          sheetsAccessKey: typeof parsed.sheetsAccessKey === 'string' && parsed.sheetsAccessKey ? parsed.sheetsAccessKey : DEFAULT_SHEETS_ACCESS_KEY,
+          viewMonth: parsed.viewMonth || { year: new Date().getFullYear(), month: new Date().getMonth() },
+          reminders: { ...createInitialState().reminders, ...(parsed.reminders || {}) },
+          entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+          customRewards: Array.isArray(parsed.customRewards) ? parsed.customRewards : createInitialState().customRewards
+        };
+      } catch (err) {
+        console.error('Chyba při načítání stavu:', err);
+        return createInitialState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Chyba při ukládání stavu:', err);
+        showToast('Nepodařilo se uložit data do prohlížeče.', 'error');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto animate-pop px-4 py-3 rounded-2xl border-2 shadow-lg text-sm font-semibold ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function computeStats(entries) {
+      const todayKey = formatDateKey(new Date());
+      const entriesByDate = new Map();
+
+      let totalReps = 0;
+      let morningCount = 0;
+      let kickCount = 0;
+      let balanceTimerCount = 0;
+
+      for (const item of entries) {
+        if (!item || !item.date) continue;
+        if (!entriesByDate.has(item.date)) entriesByDate.set(item.date, []);
+        entriesByDate.get(item.date).push(item);
+
+        const num = Number(item.count) || 0;
+        if (item.unit !== 'minuta' && item.unit !== 'sekunda') {
+          totalReps += num;
+        }
+        if (item.timeOfDay === 'ráno před snídaní') {
+          morningCount += 1;
+        }
+        if (item.type === 'kopy') {
+          kickCount += (item.unit === 'minuta' || item.unit === 'sekunda') ? 0 : num;
+        }
+        if (item.type === 'rovnováha' || item.fromTimer) {
+          balanceTimerCount += 1;
+        }
+      }
+
+      const allDates = Array.from(entriesByDate.keys()).sort();
+      const dayStatusMap = new Map();
+
+      if (allDates.length > 0) {
+        let cursor = allDates[0];
+        let consecutiveMissed = 0;
+
+        while (cursor <= todayKey) {
+          const hasEntry = entriesByDate.has(cursor);
+          if (hasEntry) {
+            dayStatusMap.set(cursor, 'completed');
+            consecutiveMissed = 0;
+          } else {
+            consecutiveMissed += 1;
+            if (consecutiveMissed >= MAX_CONSECUTIVE_FROZEN_DAYS + 1) {
+              dayStatusMap.set(cursor, 'broken');
+            } else {
+              dayStatusMap.set(cursor, 'frozen');
+            }
+          }
+          cursor = addDaysKey(cursor, 1);
+        }
+      }
+
+      let currentStreak = 0;
+      let activeFrozenDays = 0;
+
+      if (!entriesByDate.has(todayKey)) {
+        let backCursor = todayKey;
+        let missedStreak = 0;
+        while (missedStreak <= MAX_CONSECUTIVE_FROZEN_DAYS) {
+          if (entriesByDate.has(backCursor)) break;
+          missedStreak += 1;
+          backCursor = addDaysKey(backCursor, -1);
+          if (allDates.length === 0 || backCursor < allDates[0]) break;
+        }
+
+        if (missedStreak >= MAX_CONSECUTIVE_FROZEN_DAYS + 1) {
+          currentStreak = 0;
+          activeFrozenDays = 0;
+        } else {
+          let checkKey = addDaysKey(todayKey, -1);
+          let gap = 0;
+          let tempFrozen = 0;
+          while (allDates.length > 0 && checkKey >= allDates[0]) {
+            if (entriesByDate.has(checkKey)) {
+              currentStreak += 1;
+              activeFrozenDays += tempFrozen;
+              tempFrozen = 0;
+              gap = 0;
+            } else {
+              gap += 1;
+              if (gap > MAX_CONSECUTIVE_FROZEN_DAYS) break;
+              tempFrozen += 1;
+            }
+            checkKey = addDaysKey(checkKey, -1);
+          }
+        }
+      } else {
+        let checkKey = todayKey;
+        let gap = 0;
+        let tempFrozen = 0;
+        while (allDates.length > 0 && checkKey >= allDates[0]) {
+          if (entriesByDate.has(checkKey)) {
+            currentStreak += 1;
+            activeFrozenDays += tempFrozen;
+            tempFrozen = 0;
+            gap = 0;
+          } else {
+            gap += 1;
+            if (gap > MAX_CONSECUTIVE_FROZEN_DAYS) break;
+            tempFrozen += 1;
+          }
+          checkKey = addDaysKey(checkKey, -1);
+        }
+      }
+
+      const unlockedBadges = BADGES_DEF.filter((b) =>
+        b.check(appState, {
+          totalEntries: entries.length,
+          currentStreak,
+          totalReps,
+          morningCount,
+          kickCount,
+          balanceTimerCount
+        })
+      );
+
+      return {
+        entriesByDate,
+        dayStatusMap,
+        currentStreak,
+        activeFrozenDays,
+        totalReps,
+        totalEntries: entries.length,
+        morningCount,
+        kickCount,
+        balanceTimerCount,
+        unlockedBadges
+      };
+    }
+
+    function renderAll() {
+      const stats = computeStats(appState.entries);
+
+      document.getElementById('avatar-picker-btn').textContent = appState.avatar;
+      document.getElementById('stat-streak').textContent = `${stats.currentStreak} ${stats.currentStreak === 1 ? 'den' : (stats.currentStreak >= 2 && stats.currentStreak <= 4 ? 'dny' : 'dní')}`;
+      document.getElementById('stat-frozen').textContent = `${stats.activeFrozenDays} / ${MAX_CONSECUTIVE_FROZEN_DAYS}`;
+      document.getElementById('stat-badges').textContent = `${stats.unlockedBadges.length}`;
+      document.getElementById('stat-reps').textContent = `${stats.totalReps}`;
+
+      const activeUrl = getActiveSheetsUrl();
+      const activeKey = getActiveSheetsAccessKey();
+      const syncBadge = document.getElementById('sync-badge');
+      if (activeUrl) {
+        syncBadge.textContent = activeKey ? 'Sheets + klíč' : 'Sheets';
+        syncBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200';
+      } else {
+        syncBadge.textContent = 'Lokální';
+        syncBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+      }
+
+      document.getElementById('selected-date-label').textContent = formatHumanDate(appState.selectedDate);
+      document.getElementById('day-list-title').textContent = formatHumanDate(appState.selectedDate);
+
+      renderDayEntries(stats.entriesByDate.get(appState.selectedDate) || []);
+      renderCalendar(stats);
+      renderBadges(stats);
+      renderCustomRewards(stats.totalReps);
+      renderDrills();
+      renderSettingsInputs();
+    }
+
+    function renderDayEntries(dayEntries) {
+      const listEl = document.getElementById('day-entries-list');
+      const pillEl = document.getElementById('day-total-pill');
+      const subtitleEl = document.getElementById('day-detail-subtitle');
+      pillEl.textContent = `${dayEntries.length} ${dayEntries.length === 1 ? 'záznam' : (dayEntries.length >= 2 && dayEntries.length <= 4 ? 'záznamy' : 'záznamů')}`;
+
+      if (subtitleEl) {
+        const stats = computeStats(appState.entries);
+        const status = stats.dayStatusMap.get(appState.selectedDate);
+        const statusText = dayEntries.length > 0
+          ? 'Den je splněný se zaznamenanými aktivitami.'
+          : status === 'frozen'
+            ? 'Tento den byl vynechán a je vedený jako zmrazený (ochrana řady).'
+            : status === 'broken'
+              ? 'Po 7 vynechaných dnech v kuse zde řada spadla.'
+              : 'Vyber den v kalendáři a podívej se na přehled aktivit.';
+        subtitleEl.textContent = statusText;
+      }
+
+      if (dayEntries.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-6 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-sm text-slate-500">
+            Pro den <strong>${escapeHtml(formatHumanDate(appState.selectedDate))}</strong> zatím není žádný záznam. Klikni na rychlé tlačítko nahoře nebo přidej vlastní cvik!
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = dayEntries.map((item, idx) => {
+        const unitLabel = item.unit === 'minuta'
+          ? `${item.count} ${item.count === 1 ? 'minuta' : (item.count >= 2 && item.count <= 4 ? 'minuty' : 'minut')}`
+          : item.unit === 'sekunda'
+            ? `${item.count} s`
+            : `${item.count}×`;
+
+        const hasNote = Boolean(item.note && item.note.trim());
+
+        return `
+          <details ${idx === 0 || hasNote ? 'open' : ''} class="group rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden">
+            <summary class="list-none flex items-center justify-between gap-3 p-3.5 cursor-pointer hover:bg-slate-100/70 transition select-none">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                  <span>${escapeHtml(item.title)}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">${unitLabel}</span>
+                  ${item.type ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">${escapeHtml(item.type)}</span>` : ''}
+                </div>
+                <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-2">
+                  ${item.timeOfDay ? `<span>🕒 ${escapeHtml(item.timeOfDay)}</span>` : ''}
+                  ${hasNote ? `<span class="text-indigo-700 font-semibold">• Poznámka uložena</span>` : '<span class="text-slate-400">• Bez poznámky</span>'}
+                  <span class="text-emerald-700 font-semibold group-open:hidden">▸ Zobrazit detail</span>
+                  <span class="text-slate-500 hidden group-open:inline">▾ Skrýt detail</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-delete-id="${escapeHtml(item.id)}"
+                class="delete-entry-btn shrink-0 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-bold cursor-pointer"
+                title="Smazat záznam"
+                aria-label="Smazat záznam"
+              >
+                <svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current fill-none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6"/>
+                  <path d="M14 11v6"/>
+                </svg>
+              </button>
+            </summary>
+            <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200/80 bg-white/80 text-xs sm:text-sm text-slate-700 space-y-1">
+              <div><strong class="text-slate-900">Aktivita:</strong> ${escapeHtml(item.title)} (${unitLabel})</div>
+              <div><strong class="text-slate-900">Kdy:</strong> ${escapeHtml(formatHumanDate(item.date))}${item.timeOfDay ? ` • ${escapeHtml(item.timeOfDay)}` : ''}</div>
+              ${hasNote
+                ? `<div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950"><strong class="text-indigo-900">Poznámka:</strong> ${escapeHtml(item.note)}</div>`
+                : `<div class="text-slate-400 italic">K tomuto záznamu nebyla napsána žádná poznámka.</div>`
+              }
+            </div>
+          </details>
+        `;
+      }).join('');
+    }
+
+    function renderCalendar(stats) {
+      const { year, month } = appState.viewMonth;
+      const monthDate = new Date(year, month, 1);
+      const monthLabel = monthDate.toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-label').textContent = monthLabel;
+
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      const firstWeekday = (monthDate.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayKey = formatDateKey(new Date());
+
+      for (let i = 0; i < firstWeekday; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'h-11 sm:h-12 rounded-xl';
+        grid.appendChild(emptyCell);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateObj = new Date(year, month, day);
+        const key = formatDateKey(dateObj);
+        const isFuture = key > todayKey;
+        const isSelected = key === appState.selectedDate;
+        const isToday = key === todayKey;
+        const dayEntries = stats.entriesByDate.get(key) || [];
+        const status = stats.dayStatusMap.get(key);
+
+        let cellClasses = 'h-11 sm:h-12 rounded-xl font-bold text-xs sm:text-sm flex flex-col items-center justify-center relative transition cursor-pointer select-none border-2 ';
+
+        if (isFuture) {
+          cellClasses += 'bg-slate-50 text-slate-300 border-slate-100';
+        } else if (dayEntries.length > 0) {
+          cellClasses += 'bg-emerald-500 text-white border-emerald-600 shadow-[0_2px_0_#15803d]';
+        } else if (status === 'broken') {
+          cellClasses += 'bg-rose-100 text-rose-700 border-rose-300';
+        } else if (status === 'frozen') {
+          cellClasses += 'bg-sky-100 text-sky-800 border-sky-300';
+        } else {
+          cellClasses += 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+        }
+
+        if (isSelected) {
+          cellClasses += ' ring-3 ring-amber-400 ring-offset-1';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = cellClasses;
+        btn.dataset.dateKey = key;
+
+        let markerIcon = '';
+        if (!isFuture && dayEntries.length > 0) markerIcon = '<span class="text-[10px] leading-none">✓</span>';
+        else if (!isFuture && status === 'frozen') markerIcon = '<span class="text-[10px] leading-none">❄</span>';
+        else if (!isFuture && status === 'broken') markerIcon = '<span class="text-[10px] leading-none">✕</span>';
+        else if (isToday) markerIcon = '<span class="text-[9px] leading-none text-emerald-700">DNES</span>';
+
+        btn.innerHTML = `<span>${day}</span>${markerIcon}`;
+        btn.addEventListener('click', () => {
+          appState.selectedDate = key;
+          saveState();
+          renderAll();
+          const detailCard = document.getElementById('day-detail-card');
+          if (detailCard && window.innerWidth < 1024) {
+            detailCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderBadges(stats) {
+      const unlockedIds = new Set(stats.unlockedBadges.map((b) => b.id));
+      document.getElementById('badges-progress-text').textContent = `${unlockedIds.size} / ${BADGES_DEF.length} odemčeno`;
+
+      const grid = document.getElementById('badges-grid');
+      grid.innerHTML = BADGES_DEF.map((badge) => {
+        const unlocked = unlockedIds.has(badge.id);
+        return `
+          <div class="p-4 rounded-2xl border-2 flex items-start gap-3.5 ${unlocked ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200 opacity-70'}">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${unlocked ? 'bg-amber-200' : 'bg-slate-200 grayscale'}">
+              ${badge.icon}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base">${escapeHtml(badge.name)}</h3>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${unlocked ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                  ${unlocked ? 'Odemčeno' : 'Zamčeno'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">${escapeHtml(badge.desc)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCustomRewards(totalReps) {
+      const container = document.getElementById('custom-rewards-list');
+      if (appState.customRewards.length === 0) {
+        container.innerHTML = `<p class="text-sm text-slate-500">Zatím žádné vlastní odměny.</p>`;
+        return;
+      }
+
+      container.innerHTML = appState.customRewards.map((reward) => {
+        const pct = Math.min(100, Math.round((totalReps / Math.max(1, reward.targetReps)) * 100));
+        const ready = totalReps >= reward.targetReps;
+
+        return `
+          <div class="p-4 rounded-2xl border-2 ${reward.claimed ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-900 text-sm sm:text-base">${escapeHtml(reward.title)}</div>
+                <div class="text-xs text-slate-500">Cíl: ${totalReps} / ${reward.targetReps} opakování (${pct}%)</div>
+              </div>
+              <button
+                type="button"
+                data-reward-id="${escapeHtml(reward.id)}"
+                class="claim-reward-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  reward.claimed
+                    ? 'bg-emerald-600 text-white'
+                    : ready
+                      ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                      : 'bg-slate-200 text-slate-600'
+                }"
+              >
+                ${reward.claimed ? '✓ Splněno' : (ready ? 'Vzít odměnu!' : 'V procesu')}
+              </button>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDrills() {
+      const grid = document.getElementById('drills-grid');
+      grid.innerHTML = DRILLS_DEF.map((drill) => `
+        <article class="bg-white rounded-3xl p-4 border-2 border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
+          <div class="space-y-2.5">
+            ${drill.svg}
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">${escapeHtml(drill.title)}</h3>
+              <div class="text-xs font-semibold text-emerald-700 mt-0.5">${escapeHtml(drill.time)}</div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(drill.tip)}</p>
+          </div>
+          <button
+            type="button"
+            data-drill-title="${escapeHtml(drill.title)}"
+            class="quick-drill-log-btn btn-3d w-full py-2.5 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm shadow-[0_3px_0_#15803d] cursor-pointer"
+          >
+            + Zapsat jako dnešní mikro-trénink
+          </button>
+        </article>
+      `).join('');
+    }
+
+    function renderSettingsInputs() {
+      const sheetsCard = document.getElementById('sheets-settings-card');
+      const settingsGrid = document.getElementById('settings-grid');
+      if (sheetsCard) {
+        sheetsCard.classList.toggle('hidden', Boolean(HIDE_SHEETS_SETTINGS_IN_UI));
+      }
+      if (settingsGrid) {
+        settingsGrid.classList.toggle('lg:grid-cols-2', !HIDE_SHEETS_SETTINGS_IN_UI);
+        settingsGrid.classList.toggle('lg:grid-cols-1', Boolean(HIDE_SHEETS_SETTINGS_IN_UI));
+      }
+
+      const activeUrl = getActiveSheetsUrl();
+      const activeKey = getActiveSheetsAccessKey();
+
+      const urlInput = document.getElementById('sheets-url-input');
+      const keyInput = document.getElementById('sheets-access-key-input');
+      if (urlInput && document.activeElement !== urlInput) {
+        urlInput.value = activeUrl;
+      }
+      if (keyInput && document.activeElement !== keyInput) {
+        keyInput.value = activeKey;
+      }
+      const statusBox = document.getElementById('sheets-status-box');
+      if (statusBox) {
+        if (activeUrl) {
+          const keyNote = activeKey ? ' • Klíč nastaven' : '';
+          statusBox.textContent = `Stav: Nastavena URL (${activeUrl})${keyNote}${appState.lastSync ? ` • Poslední synch: ${appState.lastSync}` : ''}`;
+        } else {
+          statusBox.textContent = 'Stav: Pouze lokální úložiště (localStorage).';
+        }
+      }
+
+      document.getElementById('reminder-enabled-checkbox').checked = Boolean(appState.reminders.enabled);
+      document.getElementById('reminder-morning-time').value = appState.reminders.morning || '07:15';
+      document.getElementById('reminder-afternoon-time').value = appState.reminders.afternoon || '15:30';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let savedButtonTimeoutId = null;
+
+    function flashSavedButtonState(buttonEl, defaultText = 'Uložit záznam tréninku') {
+      if (!buttonEl) return;
+      if (savedButtonTimeoutId) {
+        clearTimeout(savedButtonTimeoutId);
+      }
+      const originalHtml = buttonEl.dataset.originalHtml || buttonEl.innerHTML;
+      buttonEl.dataset.originalHtml = originalHtml;
+      buttonEl.innerHTML = '✓ Uloženo!';
+      buttonEl.classList.remove('bg-emerald-500', 'hover:bg-emerald-600', 'bg-indigo-600', 'hover:bg-indigo-700');
+      buttonEl.classList.add('bg-emerald-700', 'text-white');
+
+      savedButtonTimeoutId = setTimeout(() => {
+        buttonEl.innerHTML = buttonEl.dataset.originalHtml || defaultText;
+        buttonEl.classList.remove('bg-emerald-700');
+        if (buttonEl.id === 'timer-log-btn') {
+          buttonEl.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+        } else {
+          buttonEl.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+        }
+      }, 2400);
+    }
+
+    async function addTrainingEntry({ type, title, count, unit, timeOfDay, note, date, fromTimer, sourceButton }) {
+      const entry = {
+        id: 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        date: date || appState.selectedDate || formatDateKey(new Date()),
+        type: type || 'jiné',
+        title: title || 'Mikro-trénink',
+        count: Math.max(1, Number(count) || 1),
+        unit: unit || 'opakování',
+        timeOfDay: timeOfDay || 'kdykoliv',
+        note: (note || '').trim(),
+        fromTimer: Boolean(fromTimer)
+      };
+
+      appState.entries.push(entry);
+      saveState();
+      renderAll();
+      flashSavedButtonState(sourceButton);
+      showToast(`Uloženo: ${entry.title}${entry.note ? ` (${entry.note})` : ''}`, 'success');
+
+      if (getActiveSheetsUrl()) {
+        await sendToGoogleSheets({ action: 'add', entry });
+      }
+    }
+
+    async function deleteTrainingEntry(id) {
+      appState.entries = appState.entries.filter((e) => e.id !== id);
+      saveState();
+      renderAll();
+      showToast('Záznam byl smazán.', 'info');
+
+      if (getActiveSheetsUrl()) {
+        await sendToGoogleSheets({ action: 'delete', id });
+      }
+    }
+
+    function buildSheetsGetUrl(baseUrl) {
+      const key = getActiveSheetsAccessKey();
+      if (!key) return baseUrl;
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${sep}key=${encodeURIComponent(key)}`;
+    }
+
+    async function sendToGoogleSheets(payload) {
+      const url = getActiveSheetsUrl();
+      if (!url) return null;
+      const key = getActiveSheetsAccessKey();
+      try {
+        const bodyObj = key
+          ? { ...payload, key }
+          : payload;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        });
+        const data = await response.json();
+        if (data && data.ok === false) {
+          showToast(data.error || 'Google Sheets odmítl požadavek (zkontrolujte přístupový klíč).', 'error');
+          return data;
+        }
+        appState.lastSync = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        renderSettingsInputs();
+        return data;
+      } catch (err) {
+        console.error('Chyba komunikace s Google Sheets:', err);
+        showToast('Nepodařilo se spojit s Google Sheets (zkontrolujte URL a oprávnění skriptu).', 'error');
+        return null;
+      }
+    }
+
+    async function syncFromGoogleSheets() {
+      const url = getActiveSheetsUrl();
+      if (!url) {
+        showToast('Nejprve vložte URL Google Apps Scriptu.', 'info');
+        return;
+      }
+      try {
+        const res = await fetch(buildSheetsGetUrl(url), { method: 'GET' });
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.entries)) {
+          const map = new Map();
+          for (const item of appState.entries) map.set(item.id, item);
+          for (const item of data.entries) map.set(item.id, item);
+          appState.entries = Array.from(map.values());
+          appState.lastSync = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+          saveState();
+          renderAll();
+          showToast(`Synchronizováno (${data.entries.length} záznamů v tabulce).`, 'success');
+        } else {
+          showToast(data && data.error ? data.error : 'Tabulka vrátila neočekávanou odpověď.', 'error');
+        }
+      } catch (err) {
+        console.error('Chyba při načítání z Google Sheets:', err);
+        showToast('Načtení z Google Sheets selhalo.', 'error');
+      }
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('Tento prohlížeč nepodporuje systémová upozornění.', 'error');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        showToast('Upozornění v prohlížeči jsou povolena!', 'success');
+      } else {
+        showToast('Upozornění nebyla povolena. Lze je povolit v nastavení prohlížeče.', 'info');
+      }
+    }
+
+    function triggerSystemReminder(title, body) {
+      showToast(`${title} — ${body}`, 'info');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, {
+            body,
+            tag: 'tkd-micro-reminder'
+          });
+        } catch (err) {
+          console.warn('Nelze zobrazit systémovou notifikaci:', err);
+        }
+      }
+    }
+
+    function checkScheduledReminders() {
+      if (!appState.reminders.enabled) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const currentHm = `${hh}:${mm}`;
+      const fireStamp = `${formatDateKey(now)}_${currentHm}`;
+
+      if (appState.reminders.lastFired === fireStamp) return;
+
+      if (currentHm === appState.reminders.morning) {
+        appState.reminders.lastFired = fireStamp;
+        saveState();
+        triggerSystemReminder('Ranní Taekwondo mikro-trénink 🥋', 'Co takhle 10× úder pěstí před snídaní?');
+      } else if (currentHm === appState.reminders.afternoon) {
+        appState.reminders.lastFired = fireStamp;
+        saveState();
+        triggerSystemReminder('Odpolední Taekwondo mikro-trénink 🦵', 'Po škole stačí 5× kop pro udržení řady!');
+      }
+    }
+
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 52;
+    let timerState = {
+      targetSeconds: 30,
+      remainingSeconds: 30,
+      running: false,
+      completed: false,
+      intervalId: null
+    };
+
+    function playTimerFinishCue() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const playTone = (freq, startOffset, duration) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
+            gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + startOffset + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startOffset);
+            osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+          };
+          playTone(659.25, 0, 0.22);
+          playTone(880.0, 0.25, 0.35);
+          setTimeout(() => ctx.close().catch(() => {}), 1000);
+        }
+      } catch (err) {
+        console.warn('Zvukový signál časovače nelze přehrát:', err);
+      }
+
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([160, 90, 220]);
+        }
+      } catch (err) {
+        console.warn('Vibrace není podporována:', err);
+      }
+    }
+
+    function formatTimerClock(sec) {
+      const safe = Math.max(0, Math.floor(sec));
+      const mins = Math.floor(safe / 60);
+      const rem = safe % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function renderTimerUI() {
+      const displayEl = document.getElementById('timer-display');
+      const sublabelEl = document.getElementById('timer-sublabel');
+      const statusPill = document.getElementById('timer-status-pill');
+      const ringEl = document.getElementById('timer-progress-ring');
+      const customInput = document.getElementById('timer-custom-seconds-input');
+      const startBtn = document.getElementById('timer-start-btn');
+      const pauseBtn = document.getElementById('timer-pause-btn');
+
+      if (!displayEl || !ringEl) return;
+
+      document.querySelectorAll('.timer-preset-btn').forEach((presetBtn) => {
+        const presetVal = Number(presetBtn.dataset.timerPreset);
+        const isActive = presetVal === timerState.targetSeconds;
+        presetBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        presetBtn.className = isActive
+          ? 'timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-indigo-600 text-white border-2 border-indigo-700 shadow-[0_3px_0_#3730a3] font-bold text-sm cursor-pointer'
+          : 'timer-preset-btn btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-800 border-2 border-slate-200 font-bold text-sm cursor-pointer';
+      });
+
+      displayEl.textContent = formatTimerClock(timerState.remainingSeconds);
+      sublabelEl.textContent = `z ${timerState.targetSeconds} s`;
+
+      if (document.activeElement !== customInput) {
+        customInput.value = String(timerState.targetSeconds);
+      }
+
+      const ratio = timerState.targetSeconds > 0
+        ? Math.max(0, Math.min(1, timerState.remainingSeconds / timerState.targetSeconds))
+        : 0;
+      ringEl.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+      ringEl.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+
+      if (timerState.completed) {
+        statusPill.textContent = 'Hotovo!';
+        statusPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+        ringEl.setAttribute('stroke', '#059669');
+        startBtn.innerHTML = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Spustit znovu</span>';
+        pauseBtn.disabled = true;
+        pauseBtn.classList.add('opacity-50');
+      } else if (timerState.running) {
+        statusPill.textContent = 'Běží odpočet…';
+        statusPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+        ringEl.setAttribute('stroke', '#4f46e5');
+        startBtn.innerHTML = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Běží</span>';
+        pauseBtn.disabled = false;
+        pauseBtn.classList.remove('opacity-50');
+      } else if (timerState.remainingSeconds < timerState.targetSeconds) {
+        statusPill.textContent = 'Pozastaveno';
+        statusPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-300';
+        ringEl.setAttribute('stroke', '#0284c7');
+        startBtn.innerHTML = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Pokračovat</span>';
+        pauseBtn.disabled = true;
+        pauseBtn.classList.add('opacity-50');
+      } else {
+        statusPill.textContent = 'Připraveno';
+        statusPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+        ringEl.setAttribute('stroke', '#10b981');
+        startBtn.innerHTML = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Start</span>';
+        pauseBtn.disabled = true;
+        pauseBtn.classList.add('opacity-50');
+      }
+    }
+
+    function stopTimerInterval() {
+      if (timerState.intervalId !== null) {
+        clearInterval(timerState.intervalId);
+        timerState.intervalId = null;
+      }
+    }
+
+    function setTimerSeconds(seconds, resetCompleted = true) {
+      const clamped = Math.max(5, Math.min(600, Math.round(Number(seconds) || 30)));
+      stopTimerInterval();
+      timerState.running = false;
+      if (resetCompleted) timerState.completed = false;
+      timerState.targetSeconds = clamped;
+      timerState.remainingSeconds = clamped;
+      renderTimerUI();
+    }
+
+    function startTimerCountdown() {
+      if (timerState.running) return;
+      if (timerState.completed || timerState.remainingSeconds <= 0) {
+        timerState.remainingSeconds = timerState.targetSeconds;
+        timerState.completed = false;
+      }
+      timerState.running = true;
+      renderTimerUI();
+
+      stopTimerInterval();
+      timerState.intervalId = setInterval(() => {
+        if (!timerState.running) return;
+        if (timerState.remainingSeconds > 1) {
+          timerState.remainingSeconds -= 1;
+          renderTimerUI();
+        } else {
+          timerState.remainingSeconds = 0;
+          timerState.running = false;
+          timerState.completed = true;
+          stopTimerInterval();
+          renderTimerUI();
+          playTimerFinishCue();
+          showToast('Čas vypršel! Skvělá práce — můžeš zapsat do dnešního tréninku.', 'success');
+        }
+      }, 1000);
+    }
+
+    function pauseTimerCountdown() {
+      if (!timerState.running) return;
+      timerState.running = false;
+      stopTimerInterval();
+      renderTimerUI();
+      showToast('Časovač pozastaven.', 'info');
+    }
+
+    function resetTimerCountdown() {
+      setTimerSeconds(timerState.targetSeconds, true);
+      showToast('Časovač resetován.', 'info');
+    }
+
+    async function logTimerToToday() {
+      const elapsed = timerState.completed
+        ? timerState.targetSeconds
+        : Math.max(1, timerState.targetSeconds - timerState.remainingSeconds);
+
+      const activityName = (document.getElementById('timer-activity-input').value || '').trim() || 'Rovnováha s časovačem';
+      const userNote = (document.getElementById('timer-note-input').value || '').trim();
+      const todayKey = formatDateKey(new Date());
+
+      appState.selectedDate = todayKey;
+      const combinedNote = [
+        `Časovač: ${elapsed} s`,
+        userNote
+      ].filter(Boolean).join(' • ');
+
+      await addTrainingEntry({
+        type: 'rovnováha',
+        title: activityName,
+        count: elapsed,
+        unit: 'sekunda',
+        timeOfDay: 'kdykoliv',
+        note: combinedNote,
+        date: todayKey,
+        fromTimer: true,
+        sourceButton: document.getElementById('timer-log-btn')
+      });
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-emerald-500 text-white shadow-[0_4px_0_#15803d] flex items-center justify-center gap-2 cursor-pointer'
+          : 'tab-btn btn-3d py-3 px-4 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-700 border-2 border-slate-200 shadow-[0_3px_0_#e2e8f0] flex items-center justify-center gap-2 cursor-pointer';
+      });
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('top-quick-add-btn').addEventListener('click', () => {
+        switchTab('overview');
+        document.getElementById('quick-add-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      document.getElementById('open-settings-btn').addEventListener('click', () => {
+        switchTab('settings');
+      });
+
+      document.getElementById('jump-today-btn').addEventListener('click', () => {
+        const now = new Date();
+        appState.selectedDate = formatDateKey(now);
+        appState.viewMonth = { year: now.getFullYear(), month: now.getMonth() };
+        saveState();
+        renderAll();
+      });
+
+      const avatarModal = document.getElementById('avatar-modal');
+      const avatarChoices = document.getElementById('avatar-choices');
+      avatarChoices.innerHTML = AVATARS.map((em) => `
+        <button type="button" data-avatar="${em}" class="avatar-choice-btn p-3 rounded-2xl text-2xl bg-slate-100 hover:bg-emerald-100 border-2 border-slate-200 cursor-pointer">${em}</button>
+      `).join('');
+
+      document.getElementById('avatar-picker-btn').addEventListener('click', () => {
+        avatarModal.classList.remove('hidden');
+        avatarModal.classList.add('flex');
+      });
+
+      document.getElementById('close-avatar-modal').addEventListener('click', () => {
+        avatarModal.classList.add('hidden');
+        avatarModal.classList.remove('flex');
+      });
+
+      avatarChoices.addEventListener('click', (e) => {
+        const btn = e.target.closest('.avatar-choice-btn');
+        if (!btn) return;
+        appState.avatar = btn.dataset.avatar;
+        saveState();
+        renderAll();
+        avatarModal.classList.add('hidden');
+        avatarModal.classList.remove('flex');
+        showToast('Avatar změněn!', 'success');
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          addTrainingEntry({
+            title: btn.dataset.presetTitle,
+            type: btn.dataset.presetType,
+            count: Number(btn.dataset.presetCount),
+            unit: btn.dataset.presetUnit,
+            timeOfDay: btn.dataset.presetTime,
+            note: ''
+          });
+        });
+      });
+
+      document.getElementById('custom-log-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const type = document.getElementById('log-type').value;
+        const count = Number(document.getElementById('log-count').value);
+        const unit = document.getElementById('log-unit').value;
+        const timeOfDay = document.getElementById('log-time').value;
+        const note = document.getElementById('log-note').value;
+        const submitBtn = document.getElementById('custom-log-submit-btn');
+
+        const title = note.trim()
+          ? note.trim()
+          : `${count}${unit === 'minuta' ? ' min' : '×'} — ${type}`;
+
+        addTrainingEntry({ type, title, count, unit, timeOfDay, note, sourceButton: submitBtn });
+        document.getElementById('log-note').value = '';
+      });
+
+      document.getElementById('day-entries-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.delete-entry-btn');
+        if (!btn) return;
+        deleteTrainingEntry(btn.dataset.deleteId);
+      });
+
+      document.getElementById('prev-month-btn').addEventListener('click', () => {
+        let { year, month } = appState.viewMonth;
+        month -= 1;
+        if (month < 0) {
+          month = 11;
+          year -= 1;
+        }
+        appState.viewMonth = { year, month };
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('next-month-btn').addEventListener('click', () => {
+        let { year, month } = appState.viewMonth;
+        month += 1;
+        if (month > 11) {
+          month = 0;
+          year += 1;
+        }
+        appState.viewMonth = { year, month };
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('custom-reward-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('reward-title-input');
+        const targetInput = document.getElementById('reward-target-input');
+        appState.customRewards.push({
+          id: 'rew_' + Date.now(),
+          title: titleInput.value.trim(),
+          targetReps: Math.max(1, Number(targetInput.value) || 20),
+          claimed: false
+        });
+        titleInput.value = '';
+        saveState();
+        renderAll();
+        showToast('Nová odměna přidána!', 'success');
+      });
+
+      document.getElementById('custom-rewards-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.claim-reward-btn');
+        if (!btn) return;
+        const rew = appState.customRewards.find((r) => r.id === btn.dataset.rewardId);
+        if (!rew) return;
+        rew.claimed = !rew.claimed;
+        saveState();
+        renderAll();
+        showToast(rew.claimed ? 'Odměna označena jako splněná!' : 'Odměna vrácena do seznamu.', 'info');
+      });
+
+      document.getElementById('drills-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.quick-drill-log-btn');
+        if (!btn) return;
+        const title = btn.dataset.drillTitle;
+        const lower = title.toLowerCase();
+        let type = 'jiné';
+        if (lower.includes('úder')) type = 'údery';
+        else if (lower.includes('kop')) type = 'kopy';
+        else if (lower.includes('postoj')) type = 'postoje';
+        else if (lower.includes('rovnováha')) type = 'rovnováha';
+        else if (lower.includes('protažení')) type = 'protažení';
+        else if (lower.includes('sestav')) type = 'sestava';
+
+        addTrainingEntry({
+          type,
+          title,
+          count: 10,
+          unit: 'opakování',
+          timeOfDay: 'kdykoliv',
+          note: 'Z nápadů na domácí trénink'
+        });
+        switchTab('overview');
+      });
+
+      document.getElementById('save-sheets-url-btn')?.addEventListener('click', () => {
+        const url = document.getElementById('sheets-url-input')?.value.trim() || '';
+        const key = document.getElementById('sheets-access-key-input')?.value.trim() || '';
+        appState.sheetsUrl = url;
+        appState.sheetsAccessKey = key;
+        saveState();
+        renderAll();
+        showToast(url ? 'Nastavení Google Sheets a klíče uloženo.' : 'URL Google Sheets byla vymazána.', 'success');
+      });
+
+      document.getElementById('test-sheets-btn')?.addEventListener('click', async () => {
+        const url = document.getElementById('sheets-url-input')?.value.trim() || '';
+        const key = document.getElementById('sheets-access-key-input')?.value.trim() || '';
+        if (url) appState.sheetsUrl = url;
+        appState.sheetsAccessKey = key;
+        saveState();
+        renderSettingsInputs();
+        if (!appState.sheetsUrl) {
+          showToast('Nejprve vložte URL Google Apps Scriptu.', 'info');
+          return;
+        }
+        const res = await sendToGoogleSheets({ action: 'ping' });
+        if (res && res.ok) {
+          showToast(res.message || 'Spojení s Google Sheets funguje!', 'success');
+        }
+      });
+
+      document.getElementById('sync-sheets-btn')?.addEventListener('click', async () => {
+        const url = document.getElementById('sheets-url-input')?.value.trim() || '';
+        const key = document.getElementById('sheets-access-key-input')?.value.trim() || '';
+        if (url) appState.sheetsUrl = url;
+        appState.sheetsAccessKey = key;
+        saveState();
+        await syncFromGoogleSheets();
+      });
+
+      document.getElementById('copy-gas-code-btn')?.addEventListener('click', () => {
+        const codeBlock = document.getElementById('gas-code-block');
+        if (!codeBlock) return;
+        const code = codeBlock.textContent;
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Kód Google Apps Scriptu zkopírován do schránky.', 'success');
+        } catch (err) {
+          console.warn('Kopírování se nezdařilo:', err);
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('request-notif-perm-btn')?.addEventListener('click', requestNotificationPermission);
+      document.getElementById('test-notif-btn')?.addEventListener('click', () => {
+        triggerSystemReminder('Testovací připomínka 🥋', '10× úder pěstí nebo 5× kop — jdeš na to?');
+      });
+
+      document.getElementById('reminder-enabled-checkbox')?.addEventListener('change', (e) => {
+        appState.reminders.enabled = Boolean(e.target.checked);
+        saveState();
+        showToast(appState.reminders.enabled ? 'Připomínky zapnuty.' : 'Připomínky vypnuty.', 'info');
+      });
+
+      document.getElementById('reminder-morning-time')?.addEventListener('change', (e) => {
+        appState.reminders.morning = e.target.value || '07:15';
+        saveState();
+      });
+
+      document.getElementById('reminder-afternoon-time')?.addEventListener('change', (e) => {
+        appState.reminders.afternoon = e.target.value || '15:30';
+        saveState();
+      });
+
+      document.querySelectorAll('.timer-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setTimerSeconds(Number(btn.dataset.timerPreset), true);
+          btn.focus();
+        });
+      });
+
+      document.getElementById('timer-minus-5-btn')?.addEventListener('click', () => {
+        setTimerSeconds(timerState.targetSeconds - 5, true);
+      });
+
+      document.getElementById('timer-plus-5-btn')?.addEventListener('click', () => {
+        setTimerSeconds(timerState.targetSeconds + 5, true);
+      });
+
+      document.getElementById('timer-custom-seconds-input')?.addEventListener('change', (e) => {
+        setTimerSeconds(Number(e.target.value), true);
+      });
+
+      document.getElementById('timer-start-btn')?.addEventListener('click', startTimerCountdown);
+      document.getElementById('timer-pause-btn')?.addEventListener('click', pauseTimerCountdown);
+      document.getElementById('timer-reset-btn')?.addEventListener('click', resetTimerCountdown);
+      document.getElementById('timer-log-btn')?.addEventListener('click', logTimerToToday);
+
+      document.getElementById('load-sample-btn')?.addEventListener('click', () => {
+        appState.entries = createSampleData();
+        saveState();
+        renderAll();
+        showToast('Ukázková data byla načtena!', 'success');
+      });
+
+      document.getElementById('reset-data-btn')?.addEventListener('click', () => {
+        appState.entries = [];
+        appState.reminders.lastFired = '';
+        saveState();
+        renderAll();
+        showToast('Všechny záznamy byly vymazány.', 'info');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      renderAll();
+      renderTimerUI();
+      setInterval(checkScheduledReminders, 20000);
+    });
+  </script>
+</body>
+</html>
