@@ -1119,7 +1119,7 @@ function doPost(e) {
     // Předvyplněné propojení na Google Sheets přímo v kódu:
     // Vložte svou URL končící na /exec. Přístupový klíč zůstává prázdný (není vyžadován).
     // Při HIDE_SHEETS_SETTINGS_IN_UI = true se karta nastavení Sheets na webu schová.
-    const DEFAULT_SHEETS_URL = "https://script.google.com/macros/s/AKfycbwDnkl8Fdz3LH8QdDpBvu9ftAJWeM25UdrzPGil1uyrDVL_iVsD4kR68RYZgtWGbUVt/exec";
+    const DEFAULT_SHEETS_URL = '';
     const DEFAULT_SHEETS_ACCESS_KEY = '';
     const HIDE_SHEETS_SETTINGS_IN_UI = true;
 
@@ -1907,6 +1907,54 @@ function doPost(e) {
         }
       }
     }
+
+    async function deleteTrainingEntry(id) {
+      appState.entries = appState.entries.filter((e) => e.id !== id);
+      saveState();
+      renderAll();
+      showToast('Záznam byl smazán.', 'info');
+
+      if (getActiveSheetsUrl()) {
+        await sendToGoogleSheets({ action: 'delete', id });
+      }
+    }
+
+    function buildSheetsGetUrl(baseUrl) {
+      const key = getActiveSheetsAccessKey();
+      if (!key) return baseUrl;
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${sep}key=${encodeURIComponent(key)}`;
+    }
+
+    async function sendToGoogleSheets(payload) {
+      const url = getActiveSheetsUrl();
+      if (!url) return null;
+      const key = getActiveSheetsAccessKey();
+      try {
+        const bodyObj = key
+          ? { ...payload, key }
+          : payload;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        });
+        const data = await response.json();
+        if (data && data.ok === false) {
+          showToast(data.error || 'Google Sheets odmítl požadavek (zkontrolujte přístupový klíč).', 'error');
+          return data;
+        }
+        appState.lastSync = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        renderSettingsInputs();
+        return data;
+      } catch (err) {
+        console.error('Chyba komunikace s Google Sheets:', err);
+        showToast('Nepodařilo se spojit s Google Sheets (zkontrolujte URL a oprávnění skriptu).', 'error');
+        return null;
+      }
+    }
+
     async function syncFromGoogleSheets() {
       const url = getActiveSheetsUrl();
       if (!url) {
@@ -1923,8 +1971,15 @@ function doPost(e) {
           const sheetMap = new Map();
           for (const item of data.entries) {
             if (item && item.id) {
+              // Normalizace data (pokud Google Sheets vrátí ISO řetězec nebo datum)
+              let normDate = String(item.date || '').trim();
+              if (normDate.includes('T')) {
+                normDate = normDate.split('T')[0];
+              }
               sheetMap.set(String(item.id), {
                 ...item,
+                id: String(item.id),
+                date: normDate,
                 count: Number(item.count) || 1,
                 pendingSync: false
               });
@@ -1940,13 +1995,61 @@ function doPost(e) {
           appState.lastSync = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
           saveState();
           renderAll();
-          showToast(`Synchronizováno (${data.entries.length} záznamů v tabulce).`, 'success');
+          showToast(`Načteno z tabulky: ${data.entries.length} záznamů.`, 'success');
         } else {
           showToast(data && data.error ? data.error : 'Tabulka vrátila neočekávanou odpověď.', 'error');
         }
       } catch (err) {
         console.error('Chyba při načítání z Google Sheets:', err);
         showToast('Načtení z Google Sheets selhalo.', 'error');
+      }
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('Tento prohlížeč nepodporuje systémová upozornění.', 'error');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        showToast('Upozornění v prohlížeči jsou povolena!', 'success');
+      } else {
+        showToast('Upozornění nebyla povolena. Lze je povolit v nastavení prohlížeče.', 'info');
+      }
+    }
+
+    function triggerSystemReminder(title, body) {
+      showToast(`${title} — ${body}`, 'info');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, {
+            body,
+            tag: 'tkd-micro-reminder'
+          });
+        } catch (err) {
+          console.warn('Nelze zobrazit systémovou notifikaci:', err);
+        }
+      }
+    }
+
+    function checkScheduledReminders() {
+      if (!appState.reminders.enabled) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const currentHm = `${hh}:${mm}`;
+      const fireStamp = `${formatDateKey(now)}_${currentHm}`;
+
+      if (appState.reminders.lastFired === fireStamp) return;
+
+      if (currentHm === appState.reminders.morning) {
+        appState.reminders.lastFired = fireStamp;
+        saveState();
+        triggerSystemReminder('Ranní Taekwondo mikro-trénink 🥋', 'Co takhle 10× úder pěstí před snídaní?');
+      } else if (currentHm === appState.reminders.afternoon) {
+        appState.reminders.lastFired = fireStamp;
+        saveState();
+        triggerSystemReminder('Odpolední Taekwondo mikro-trénink 🦵', 'Je čas na 5× kop nebo pár minut nácviku.');
       }
     }
 
