@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Taekwondo Deník — Mikro-tréninky</title>
-    <link
+  <link
     rel="icon"
     type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='16' fill='%2310b981'/%3E%3Crect x='8' y='8' width='48' height='48' rx='12' fill='none' stroke='%23ecfdf5' stroke-width='2.5' opacity='0.55'/%3E%3Cpath d='M12 29 Q32 23 52 29 L50 37 Q32 32 14 37 Z' fill='%23ffffff'/%3E%3Cpath d='M28 33 L24 49 L30 47 L33 53 L36 34 Z' fill='%23f8fafc'/%3E%3Cpath d='M36 34 L41 48 L45 45 L41 34 Z' fill='%23e2e8f0'/%3E%3Cpolygon points='32,12 34.4,17.2 40,17.8 35.8,21.6 37,27.2 32,24.3 27,27.2 28.2,21.6 24,17.8 29.6,17.2' fill='%23fde047'/%3E%3C/svg%3E"
@@ -1960,10 +1960,20 @@ function doPost(e) {
         const res = await fetch(buildSheetsGetUrl(url), { method: 'GET' });
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.entries)) {
-          const map = new Map();
-          for (const item of appState.entries) map.set(item.id, item);
-          for (const item of data.entries) map.set(item.id, item);
-          appState.entries = Array.from(map.values());
+          // Zachováme lokální záznamy, které ještě nebyly odeslány, ale pokud je záznam v tabulce, převezmeme aktuální data z tabulky
+          const sheetMap = new Map();
+          for (const item of data.entries) {
+            if (item && item.id) {
+              sheetMap.set(String(item.id), item);
+            }
+          }
+          const merged = Array.from(sheetMap.values());
+          for (const localItem of appState.entries) {
+            if (localItem && localItem.id && !sheetMap.has(String(localItem.id)) && localItem.pendingSync) {
+              merged.push(localItem);
+            }
+          }
+          appState.entries = merged;
           appState.lastSync = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
           saveState();
           renderAll();
@@ -2516,6 +2526,11 @@ function doPost(e) {
       renderAll();
       renderTimerUI();
       setInterval(checkScheduledReminders, 20000);
+
+      // Při otevření aplikace automaticky stáhneme aktuální záznamy z Google Sheets, aby se data zobrazovaly napříč zařízeními
+      if (getActiveSheetsUrl()) {
+        syncFromGoogleSheets();
+      }
     });
   </script>
 </body>
